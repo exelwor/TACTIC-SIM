@@ -39,14 +39,19 @@ jobs:
       - name: Container health smoke test
         run: |
           docker run -d --name tactic-sim-ci -p 127.0.0.1:18000:8000 tactic-sim:ci
+          ok=1
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:18000/api/health > /dev/null; then
-              docker inspect --format '{{.State.Health.Status}}' tactic-sim-ci | grep -q healthy
-              docker rm -f tactic-sim-ci
-              exit 0
+            status=$(docker inspect --format '{{.State.Health.Status}}' tactic-sim-ci 2>/dev/null || echo missing)
+            if [ "$status" = "healthy" ] && curl -fsS http://127.0.0.1:18000/api/health > /dev/null; then
+              ok=0
+              break
             fi
             sleep 2
           done
-          docker logs tactic-sim-ci
+          if [ "$ok" -ne 0 ]; then
+            echo "Container did not become healthy in time"
+            docker inspect --format '{{json .State.Health}}' tactic-sim-ci || true
+            docker logs tactic-sim-ci || true
+          fi
           docker rm -f tactic-sim-ci
-          exit 1
+          exit "$ok"
