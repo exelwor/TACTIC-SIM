@@ -1,0 +1,8 @@
+[package]
+name = "tacticsim"
+version = "0.1.0"
+edition = "2021"
+description = "Optional future Rust hot path for TACTIC SIM probability math (not wired to Python yet)."
+license = "MIT"
+
+[dependencies]

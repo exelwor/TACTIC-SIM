@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Tests
+        run: pytest -q
+      - name: CLI smoke test
+        run: |
+          tacticsim sample > sample.json
+          tacticsim validate sample.json
+          tacticsim analyze sample.json --runs 50 --seed 7 --json result.json -o report.html --md report.md
+          test -s result.json && test -s report.html && test -s report.md
+          python -c "import json; d=json.load(open('result.json')); assert d['schema'] == 1 and 'id' not in d"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t tactic-sim:ci .
+      - name: Container health smoke test
+        run: |
+          docker run -d --name tactic-sim-ci -p 127.0.0.1:18000:8000 tactic-sim:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18000/api/health > /dev/null; then
+              docker inspect --format '{{.State.Health.Status}}' tactic-sim-ci | grep -q healthy
+              docker rm -f tactic-sim-ci
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs tactic-sim-ci
+          docker rm -f tactic-sim-ci
+          exit 1

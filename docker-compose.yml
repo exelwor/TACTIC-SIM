@@ -1,0 +1,14 @@
+services:
+  tactic-sim:
+    build: .
+    image: tactic-sim:0.1.0
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      TACTICSIM_DB: /data/tacticsim.db
+    volumes:
+      - tactic-sim-data:/data
+    restart: unless-stopped
+
+volumes:
+  tactic-sim-data:

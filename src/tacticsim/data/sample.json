@@ -1,0 +1,128 @@
+{
+  "name": "Phishing to domain admin",
+  "seed": 42,
+  "runs": 500,
+  "assets": [
+    {"id": "mail-01", "name": "Mail gateway", "exposure": "internet", "criticality": "medium"},
+    {"id": "vpn-02", "name": "VPN concentrator", "exposure": "internet", "criticality": "medium"},
+    {"id": "ws-03", "name": "Finance workstation", "exposure": "internal", "criticality": "high"},
+    {"id": "file-01", "name": "File server", "exposure": "internal", "criticality": "high"},
+    {"id": "dc-01", "name": "Domain controller", "exposure": "internal", "criticality": "critical"}
+  ],
+  "techniques": [
+    {
+      "id": "T01",
+      "name": "Phishing attachment",
+      "asset": "mail-01",
+      "tactic": "initial-access",
+      "probability": 0.9,
+      "detection_probability": 0.25,
+      "time_minutes": 12
+    },
+    {
+      "id": "T02",
+      "name": "Stolen VPN session",
+      "asset": "vpn-02",
+      "tactic": "initial-access",
+      "probability": 0.7,
+      "detection_probability": 0.35,
+      "time_minutes": 8
+    },
+    {
+      "id": "T03",
+      "name": "Office macro execution",
+      "asset": "ws-03",
+      "tactic": "execution",
+      "probability": 0.85,
+      "detection_probability": 0.3,
+      "time_minutes": 20
+    },
+    {
+      "id": "T04",
+      "name": "Browser credential theft",
+      "asset": "ws-03",
+      "tactic": "credential-access",
+      "probability": 0.7,
+      "detection_probability": 0.45,
+      "time_minutes": 6
+    },
+    {
+      "id": "T05",
+      "name": "SMB lateral movement",
+      "asset": "file-01",
+      "tactic": "lateral-movement",
+      "probability": 0.7,
+      "detection_probability": 0.2,
+      "time_minutes": 18
+    },
+    {
+      "id": "T06",
+      "name": "Pass-the-hash to domain admin",
+      "asset": "dc-01",
+      "tactic": "privilege-escalation",
+      "probability": 0.85,
+      "detection_probability": 0.15,
+      "time_minutes": 15
+    }
+  ],
+  "controls": [
+    {
+      "id": "C01",
+      "name": "Mail sandbox",
+      "techniques": ["T01"],
+      "blocks": 0.7,
+      "detects": 0.5,
+      "cost": "medium"
+    },
+    {
+      "id": "C02",
+      "name": "SPF / DKIM / DMARC",
+      "techniques": ["T01"],
+      "blocks": 0.35,
+      "detects": 0.1,
+      "cost": "low"
+    },
+    {
+      "id": "C03",
+      "name": "Endpoint EDR",
+      "techniques": ["T03", "T04"],
+      "blocks": 0.55,
+      "detects": 0.75,
+      "cost": "high"
+    },
+    {
+      "id": "C04",
+      "name": "VPN MFA",
+      "techniques": ["T02"],
+      "blocks": 0.8,
+      "detects": 0.25,
+      "cost": "medium"
+    },
+    {
+      "id": "C05",
+      "name": "Tiered administration and LAPS",
+      "techniques": ["T06"],
+      "blocks": 0.6,
+      "detects": 0.4,
+      "cost": "high"
+    },
+    {
+      "id": "C06",
+      "name": "Server network segmentation",
+      "techniques": ["T05"],
+      "blocks": 0.45,
+      "detects": 0.05,
+      "cost": "medium"
+    }
+  ],
+  "links": [
+    {"source": "mail-01", "target": "ws-03", "kind": "network"},
+    {"source": "mail-01", "target": "file-01", "kind": "credentials"},
+    {"source": "mail-01", "target": "dc-01", "kind": "credentials"},
+    {"source": "vpn-02", "target": "ws-03", "kind": "network"},
+    {"source": "vpn-02", "target": "file-01", "kind": "network", "bidirectional": true},
+    {"source": "ws-03", "target": "file-01", "kind": "network"},
+    {"source": "ws-03", "target": "dc-01", "kind": "credentials"},
+    {"source": "file-01", "target": "dc-01", "kind": "trust"}
+  ]
+}

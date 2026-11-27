@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TACTIC SIM — offline attack simulation</title>
+<style>
+  :root {
+    --bg: #0b1016;
+    --panel: #121a23;
+    --panel-2: #172231;
+    --line: #263548;
+    --text: #e6edf5;
+    --muted: #93a4b8;
+    --accent: #55d6be;
+    --accent-2: #6aa9ff;
+    --warn: #ffb454;
+    --danger: #ff6b6b;
+    --good: #7ee787;
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .28);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1000px 600px at 85% -10%, #16283a 0%, var(--bg) 55%);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  .app { max-width: 1240px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  h2 { margin: 0 0 14px; font-size: 16px; letter-spacing: .01em; }
+  h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .badge { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent); font-size: 12px; }
+  .spacer { flex: 1; }
+  .panel {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .upload { max-width: 760px; margin: 8vh auto; text-align: center; }
+  .drop {
+    border: 1px dashed #34506b; border-radius: var(--radius); padding: 34px 18px;
+    background: rgba(106, 169, 255, .05);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 18px; }
+  button, .file-button {
+    border: 1px solid var(--line); background: #1d2b3c; color: var(--text);
+    border-radius: 9px; padding: 9px 14px; font: inherit; cursor: pointer;
+  }
+  button:hover, .file-button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #05221d; border-color: var(--accent); font-weight: 650; }
+  input[type="file"] { display: none; }
+  input[type="search"] {
+    background: #0d1520; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 210px;
+  }
+  .head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .card .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .card .hint { color: var(--muted); font-size: 12px; }
+  .score { font-size: 42px; line-height: 1; }
+  .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; text-transform: uppercase; }
+  .r-none, .r-low { background: rgba(126, 231, 135, .14); color: var(--good); }
+  .r-medium { background: rgba(255, 180, 84, .16); color: var(--warn); }
+  .r-high, .r-critical { background: rgba(255, 107, 107, .16); color: var(--danger); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: rgba(106, 169, 255, .09); }
+  tbody tr.selected { background: rgba(85, 214, 190, .12); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .detail { position: sticky; top: 16px; max-height: 80vh; overflow: auto; }
+  .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; text-align: right; word-break: break-word; max-width: 190px; }
+  ol.steps { padding-left: 22px; margin: 6px 0; }
+  ol.steps li { margin-bottom: 4px; }
+  .notes { margin: 0; padding-left: 18px; color: var(--muted); }
+  .status { min-height: 20px; color: var(--warn); margin-top: 12px; font-size: 13px; }
+  .footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .detail { position: static; max-height: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>TACTIC SIM</h1>
+    <span class="badge">offline · defensive · simulated data only</span>
+    <span class="spacer"></span>
+    <span class="sub" id="version">seedable Monte Carlo</span>
+  </header>
+
+  <section id="empty" class="panel upload">
+    <div class="drop">
+      <h2>Simulate a supplied scenario</h2>
+      <p class="sub">Upload a local JSON scenario or load the bundled lab sample. The simulator never scans,
+        exploits or contacts another host; the page only calls this app's <code>/api/analyze</code>.</p>
+      <div class="row">
+        <label class="file-button" for="file">Choose JSON file</label>
+        <input type="file" id="file" accept=".json,application/json">
+        <button id="sample" class="primary" type="button">Load sample</button>
+      </div>
+      <div id="status" class="status" role="status"></div>
+      <p class="sub">No authentication is implemented. Bind the server to localhost and use it only with lab data.</p>
+    </div>
+  </section>
+
+  <main id="view" hidden>
+    <div class="panel">
+      <div class="head">
+        <div>
+          <h2 id="title">Scenario</h2>
+          <div class="sub" id="generated"></div>
+        </div>
+        <button id="reset" type="button">New scenario</button>
+      </div>
+      <div class="cards">
+        <div class="card"><div class="label">Risk score</div><div class="value score" id="score">0</div>
+          <span class="pill r-none" id="rating">none</span></div>
+        <div class="card"><div class="label">Breach probability</div><div class="value" id="breach">0%</div>
+          <div class="hint" id="detected">0% detected breaches</div></div>
+        <div class="card"><div class="label">Median breach time</div><div class="value" id="median">0 min</div>
+          <div class="hint" id="runs">0 runs</div></div>
+        <div class="card"><div class="label">Attack paths</div><div class="value" id="paths">0</div>
+          <div class="hint">max 6 assets each</div></div>
+      </div>
+      <div class="sub" id="seedline"></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <section class="panel">
+          <div class="head"><h2>Attack paths (top 10)</h2><input type="search" id="q-path" placeholder="Filter paths"></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>#</th><th>Path</th><th class="num">Runs</th><th class="num">Breaches</th>
+              <th class="num">Detected</th><th class="num">Rate</th><th class="num">Median min</th></tr></thead>
+            <tbody id="path-table"></tbody>
+          </table></div>
+        </section>
+
+        <section class="panel">
+          <div class="head"><h2>Techniques</h2><input type="search" id="q-tech" placeholder="Filter techniques"></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>Technique</th><th>Asset</th><th>Tactic</th><th class="num">p</th>
+              <th class="num">p effective</th><th class="num">d effective</th><th>Controls</th></tr></thead>
+            <tbody id="tech-table"></tbody>
+          </table></div>
+        </section>
+
+        <section class="panel">
+          <div class="head"><h2>Control ranking (what-if)</h2><input type="search" id="q-control" placeholder="Filter controls"></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>#</th><th>Control</th><th class="num">Breach reduction</th>
+              <th class="num">Detection increase</th><th class="num">Score after</th><th>Cost</th></tr></thead>
+            <tbody id="control-table"></tbody>
+          </table></div>
+          <p class="sub">Disabling one control at a time with the same seed. Positive values show what that control adds;
+            these are simulations, not guarantees.</p>
+        </section>
+      </div>
+
+      <aside class="panel detail">
+        <h2>Details</h2>
+        <div id="detail-content"><p class="sub">Select any row to inspect its full record.</p></div>
+      </aside>
+    </div>
+
+    <section class="panel">
+      <h2>Notes</h2>
+      <ul class="notes" id="notes"></ul>
+    </section>
+  </main>
+
+  <div class="footer">TACTIC SIM 0.1.0 · local lab simulator · no external assets</div>
+</div>
+
+<script>
+"use strict";
+const DATA = /*TACTICSIM_DATA*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => (
+  {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]
+));
+const fmt = (value, digits = 2) => Number(value || 0).toFixed(digits);
+const pct = (value) => fmt(Number(value || 0) * 100, 1) + "%";
+let current = null;
+
+function showError(error) {
+  $("status").textContent = error instanceof Error ? error.message : String(error);
+}
+
+async function postScenario(payload) {
+  const response = await fetch("/api/analyze", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    let detail = "Request failed";
+    try {
+      const body = await response.json();
+      detail = body.detail && body.detail.errors ? body.detail.errors.join("; ") : JSON.stringify(body.detail);
+    } catch (_) { /* keep generic message */ }
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+async function loadSample() {
+  $("status").textContent = "Loading sample...";
+  try {
+    const sample = await (await fetch("/api/sample")).json();
+    showResult(await postScenario(sample));
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function loadFile(file) {
+  $("status").textContent = "Simulating " + file.name + "...";
+  try {
+    showResult(await postScenario(JSON.parse(await file.text())));
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function kv(label, value) {
+  return '<div class="kv"><dt>' + esc(label) + "</dt><dd>" + esc(value) + "</dd></div>";
+}
+
+function showDetail(kind, id) {
+  let row = null;
+  if (kind === "path") row = current.paths.find((item, index) => String(index) === id);
+  else row = (current[kind + "s"] || []).find((item) => item.id === id);
+  if (!row) return;
+  let html = "";
+  if (kind === "path") {
+    html += "<h3>Asset chain</h3><ol class=\"steps\">" +
+      row.nodes.map((node) => "<li>" + esc(node) + "</li>").join("") + "</ol>";
+    html += kv("Runs on this path", row.attempts) + kv("Breaches", row.breaches) +
+      kv("Detected breaches", row.detections) + kv("Success rate", pct(row.success_rate)) +
+      kv("Median time", fmt(row.median_time_min) + " min");
+  } else if (kind === "technique") {
+    html += "<h3>" + esc(row.name) + "</h3>" + kv("ID", row.id) + kv("Asset", row.asset) +
+      kv("Tactic", row.tactic) + kv("Base probability", pct(row.probability)) +
+      kv("Effective probability", pct(row.effective_probability)) +
+      kv("Base detection", pct(row.detection_probability)) +
+      kv("Effective detection", pct(row.effective_detection_probability)) +
+      kv("Time", row.time_minutes + " min") + kv("Controls", row.controls.join(", ") || "none") +
+      kv("Simulated", row.simulated ? "yes (first technique on asset)" : "no (later technique on asset)");
+  } else if (kind === "control") {
+    html += "<h3>" + esc(row.name) + "</h3>" + kv("ID", row.id) + kv("Coverage", row.techniques.join(", ") || "none") +
+      kv("Blocks", pct(row.blocks)) + kv("Detects", pct(row.detects)) + kv("Cost", row.cost) +
+      kv("Breach reduction", fmt(row.breach_reduction_pp) + " pp") +
+      kv("Detection increase", fmt(row.detection_increase_pp) + " pp") +
+      kv("Score without it", fmt(row.score_after));
+  }
+  $("detail-content").innerHTML = html;
+  document.querySelectorAll("tbody tr.selected").forEach((tr) => tr.classList.remove("selected"));
+  const selected = Array.from(document.querySelectorAll("tbody tr[data-kind]"))
+    .find((tr) => tr.dataset.kind === kind && tr.dataset.id === id);
+  if (selected) selected.classList.add("selected");
+}
+
+function renderPaths() {
+  const query = $("q-path").value.trim().toLowerCase();
+  $("path-table").innerHTML = current.paths.map((row, index) => {
+    const label = row.nodes.join(" → ");
+    if (query && !label.toLowerCase().includes(query)) return "";
+    return "<tr data-kind=\"path\" data-id=\"" + index + "\"><td>" + (index + 1) + "</td><td>" +
+      esc(label) + "</td><td class=\"num\">" + row.attempts + "</td><td class=\"num\">" + row.breaches +
+      "</td><td class=\"num\">" + row.detections + "</td><td class=\"num\">" + pct(row.success_rate) +
+      "</td><td class=\"num\">" + fmt(row.median_time_min) + "</td></tr>";
+  }).join("") || '<tr><td colspan="7">No paths match the filter.</td></tr>';
+}
+
+function renderTechniques() {
+  const query = $("q-tech").value.trim().toLowerCase();
+  $("tech-table").innerHTML = current.techniques.map((row) => {
+    const haystack = [row.id, row.name, row.asset, row.tactic, row.controls.join(" ")].join(" ").toLowerCase();
+    if (query && !haystack.includes(query)) return "";
+    return "<tr data-kind=\"technique\" data-id=\"" + esc(row.id) + "\"><td>" + esc(row.id) +
+      "</td><td>" + esc(row.name) + "</td><td>" + esc(row.asset) + "</td><td>" + esc(row.tactic) +
+      "</td><td class=\"num\">" + pct(row.probability) + "</td><td class=\"num\">" +
+      pct(row.effective_probability) + "</td><td class=\"num\">" + pct(row.effective_detection_probability) +
+      "</td><td>" + esc(row.controls.join(", ") || "—") + "</td></tr>";
+  }).join("") || '<tr><td colspan="8">No techniques match the filter.</td></tr>';
+}
+
+function renderControls() {
+  const query = $("q-control").value.trim().toLowerCase();
+  $("control-table").innerHTML = current.recommendations.map((row, index) => {
+    const haystack = [row.control, row.name, row.cost].join(" ").toLowerCase();
+    if (query && !haystack.includes(query)) return "";
+    return "<tr data-kind=\"control\" data-id=\"" + esc(row.control) + "\"><td>" + (index + 1) +
+      "</td><td>" + esc(row.name) + " <span class=\"sub\">" + esc(row.control) + "</span></td>" +
+      "<td class=\"num\">" + fmt(row.breach_reduction_pp) + " pp</td><td class=\"num\">" +
+      fmt(row.detection_increase_pp) + " pp</td><td class=\"num\">" + fmt(row.score_after) +
+      "</td><td>" + esc(row.cost) + "</td></tr>";
+  }).join("") || '<tr><td colspan="6">No controls match the filter.</td></tr>';
+}
+
+function showResult(result) {
+  current = result;
+  $("empty").hidden = true;
+  $("view").hidden = false;
+  const summary = result.summary;
+  $("title").textContent = result.name || "Unnamed scenario";
+  $("generated").textContent = "Generated " + (result.generated_at || "unknown") +
+    " · tool " + (result.tool_version || "?");
+  $("score").textContent = fmt(summary.score);
+  $("rating").textContent = summary.rating;
+  $("rating").className = "pill r-" + summary.rating;
+  $("breach").textContent = pct(summary.breach_probability);
+  $("detected").textContent = pct(summary.detected_probability) + " detected breaches";
+  $("median").textContent = fmt(summary.median_time_min) + " min";
+  $("runs").textContent = summary.runs + " seeded runs";
+  $("paths").textContent = summary.paths;
+  $("seedline").textContent = "Seed " + summary.seed + " · scores and what-if rankings are reproducible with this seed.";
+  $("notes").innerHTML = (result.notes || []).length
+    ? result.notes.map((note) => "<li>" + esc(note) + "</li>").join("")
+    : "<li>None</li>";
+  renderPaths();
+  renderTechniques();
+  renderControls();
+  $("detail-content").innerHTML = '<p class="sub">Select any row to inspect its full record.</p>';
+}
+
+["path", "tech", "control"].forEach((name) => {
+  $("q-" + name).addEventListener("input", () => {
+    if (name === "path") renderPaths();
+    else if (name === "tech") renderTechniques();
+    else renderControls();
+  });
+});
+["path-table", "tech-table", "control-table"].forEach((id) => {
+  $(id).addEventListener("click", (event) => {
+    const row = event.target.closest("tr[data-kind]");
+    if (row) showDetail(row.dataset.kind, row.dataset.id);
+  });
+});
+$("sample").addEventListener("click", loadSample);
+$("file").addEventListener("change", (event) => {
+  if (event.target.files && event.target.files[0]) loadFile(event.target.files[0]);
+});
+$("reset").addEventListener("click", () => {
+  current = null;
+  $("view").hidden = true;
+  $("empty").hidden = false;
+  $("status").textContent = "";
+});
+
+if (DATA && DATA.summary) showResult(DATA);
+</script>
+</body>
+</html>
